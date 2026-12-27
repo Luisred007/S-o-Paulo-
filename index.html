@@ -55,7 +55,8 @@ td.l,th.l{text-align:left}
 .top{display:block}.row>div{flex:1;min-width:0}.row b.r{text-align:right}main{padding-bottom:20px}
 .av{width:40px;height:40px;border-radius:50%;background:var(--card2);display:grid;place-items:center;object-fit:cover;font-size:11px;font-weight:700}
 h2{font-size:13px;margin:14px 4px 6px}.bar{display:flex;gap:6px;margin:8px 0}.bar>*{flex:1}button{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:8px 12px}.p{background:var(--ac);border-color:var(--ac)}
-#sh{display:none;position:fixed;left:0;right:0;bottom:0;max-width:720px;margin:auto;max-height:92vh;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh #000a;padding:16px;z-index:20}label{margin:10px 0}</style></head><body>
+#sh{display:none;position:fixed;left:0;right:0;bottom:0;max-width:720px;margin:auto;max-height:92vh;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh #000a;padding:16px;z-index:20}label{margin:10px 0}
+.ck{display:flex;align-items:center;gap:10px;margin:0;padding:9px 4px;border-bottom:1px solid var(--line);color:var(--tx);font-size:14px}.ck input{width:20px;height:20px;flex:none}</style></head><body>
 <header><div class="top" id="h"></div></header><main id="m"></main><nav id="n"></nav><div id="sh"></div>
 <script>
 "use strict";
@@ -84,9 +85,20 @@ const KO=["Copa do Brasil","Paulistão","Sul-Americana","Libertadores"],FASES=["
 const isKO=()=>KO.includes(comp)&&mode=="Playoffs",akey=()=>comp+"|"+C.year;
 try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){canSave=false}
 if(!DB?.list?.length){const c=newCareer("Minha carreira");DB={cur:c.id,list:[c]}}
-function save(){C=DB.list.find(c=>c.id==DB.cur)||DB.list[0];C.games??=[];C.comps??=["Brasileirão","Paulistão","Copa do Brasil","Sul-Americana"];if(!C.libOk){if(!C.comps.includes("Libertadores"))C.comps.push("Libertadores");C.libOk=1}C.adj??={};times27();try{localStorage.setItem(KEY,JSON.stringify(DB));canSave=true}catch(e){canSave=false}render()}
+/* origem de quem já tinha sido contratado em saves antigos */
+function origins(){C.players.forEach(p=>{if(p.club==ME&&p.orig===undefined){const x=C.log.find(x=>x.n==p.n&&x.d.startsWith("Veio de "));if(x)p.orig=x.d.slice(8)}})}
+function save(){C=DB.list.find(c=>c.id==DB.cur)||DB.list[0];C.games??=[];C.comps??=["Brasileirão","Paulistão","Copa do Brasil","Sul-Americana"];if(!C.libOk){if(!C.comps.includes("Libertadores"))C.comps.push("Libertadores");C.libOk=1}C.adj??={};times27();origins();try{localStorage.setItem(KEY,JSON.stringify(DB));canSave=true}catch(e){canSave=false}render()}
 const wages=()=>C.players.filter(p=>p.club==ME).reduce((s,p)=>s+p.sal*13/1000,0);
-const row=p=>`<div class="row" onclick="edit('${p.id}')">${p.img?`<img class="av" src="${esc(p.img)}" alt="">`:`<span class="av">${p.pos}</span>`}<div>${esc(p.num)} ${esc(p.n)}<br><small>${p.idade} anos, até ${p.fim}${p.own?", emprestado":""}${p.club!=ME?", "+esc(p.club):""}${p.est?" (est.)":""}</small></div><b class="r">${mi(p.val)}<br><small>R$ ${p.sal} mil/mês</small></b></div>`;
+const from=c=>c=="Livre"?"sem clube":c;
+const row=p=>`<div class="row" onclick="edit('${p.id}')">${p.img?`<img class="av" src="${esc(p.img)}" alt="">`:`<span class="av">${p.pos}</span>`}<div>${esc(p.num)} ${esc(p.n)}<br><small>${p.idade} anos, até ${p.fim}${p.own?", emprestado":""}${p.club!=ME?", "+esc(p.club):""}${p.est?" (est.)":""}</small>${p.club==ME&&p.orig?`<small style="color:var(--ac)">↪ Veio de: ${esc(from(p.orig))}</small>`:""}</div><b class="r">${mi(p.val)}<br><small>R$ ${p.sal} mil/mês</small></b></div>`;
+/* histórico do mercado */
+const empty=`<small>Nada ainda.</small>`;
+const lRow=(t,sub,v)=>`<div class="row"><div>${t}<br><small>${sub}</small></div><b>${mi(v)}</b></div>`;
+function history(){
+const came=C.log.filter(x=>x.d.startsWith("Veio de ")),trades=C.log.filter(x=>x.k=="Troca"&&!x.d.startsWith("Veio de ")),left=C.log.filter(x=>x.d.startsWith("Foi para "));
+return `<h2>Contratações: de onde vieram</h2>`+(came.map(x=>lRow(esc(x.n),`<b>${esc(from(x.d.slice(8)))}</b> → ${ME}, ${esc(x.k.toLowerCase())}, ${x.y}`,x.v)).join("")||empty)
++`<h2>Trocas</h2>`+(trades.map(x=>lRow("⇄ "+esc(x.n),esc(x.d)+", "+x.y,x.v)).join("")||empty)
++`<h2>Saídas</h2>`+(left.map(x=>lRow(esc(x.n),esc(x.d)+", "+esc(x.k.toLowerCase())+", "+x.y,x.v)).join("")||empty)}
 function render(){
 $("h").innerHTML=`<h1>${ME} ${C.year}</h1><small style="float:right">${canSave?"✓ Salvo":""}</small><small>${esc(C.name)}, técnico: ${esc(C.tec)}. Caixa ${mi(C.caixa)}${canSave?"":" ⚠️ Sem salvamento: exporte o save"}</small>`;
 $("n").innerHTML=["⚽Jogos","🏆Tabelas","👕Elenco","🔁Mercado","💰Finanças","🏟️Carreira"].map(x=>{const i=x.search(/[A-Z]/),t=x.slice(i);return`<button class="${t==tab?"on":""}" onclick="tab='${t}';q='';render()"><span>${x.slice(0,i)}</span>${t}</button>`}).join("");
@@ -94,8 +106,7 @@ let h="";
 if(tab=="Jogos")h=jogos();
 if(tab=="Tabelas")h=tabelas();
 if(tab=="Elenco"){const l=C.players.filter(p=>p.club==ME);h=`<div class="bar"><button class="p" onclick="edit()">Criar jogador</button></div><small>${l.length} jogadores. Toque para editar. Salários, valores, contratos e várias idades são estimativas.</small>`+POS.map(k=>{const g=l.filter(p=>p.pos==k);return g.length?`<h2>${k}</h2>`+g.map(row).join(""):""}).join("")}
-if(tab=="Mercado"){h=`<div class="bar"><select onchange="fc=this.value;list()">${["Todos","Livre",...Object.keys(C.clubs).filter(c=>c!=ME).sort()].map(c=>`<option ${c==fc?"selected":""}>${esc(c)}</option>`).join("")}</select><input placeholder="Buscar jogador" oninput="q=this.value;list()"></div><div class="bar"><button onclick="edit(null,fc=='Todos'?'Livre':fc)">Novo alvo</button><button onclick="paste()">Colar elenco</button></div><div id="l"></div>`
-+["Compra","Venda","Empréstimo"].map(k=>`<h2>${k=="Venda"?"Minhas vendas":k+"s"}</h2>`+(C.log.filter(x=>x.k==k).map(x=>`<div class="row"><div>${esc(x.n)}<br><small>${esc(x.d)}, ${x.y}</small></div><b>${mi(x.v)}</b></div>`).join("")||`<small>Nada ainda.</small>`)).join("")}
+if(tab=="Mercado"){h=`<div class="bar"><button class="p" onclick="trade()">⇄ Trocar jogadores</button></div><div class="bar"><select onchange="fc=this.value;list()">${["Todos","Livre",...Object.keys(C.clubs).filter(c=>c!=ME).sort()].map(c=>`<option ${c==fc?"selected":""}>${esc(c)}</option>`).join("")}</select><input placeholder="Buscar jogador" oninput="q=this.value;list()"></div><div class="bar"><button onclick="edit(null,fc=='Todos'?'Livre':fc)">Novo alvo</button><button onclick="paste()">Colar elenco</button></div><div id="l"></div>`+history()}
 if(tab=="Finanças"){const r=C.fin.filter(f=>f.v>0).reduce((s,f)=>s+f.v,0),d=-C.fin.filter(f=>f.v<0).reduce((s,f)=>s+f.v,0)+wages();
 h=`<div class="row"><div>Receitas por ano</div><b>${mi(r)}</b></div><div class="row"><div>Despesas por ano</div><b>${mi(d)}</b></div><div class="row"><div>${r>=d?"Lucro":"Prejuízo"}</div><b style="color:var(--${r>=d?"ok":"red"})">${mi(r-d)}</b></div><div class="row"><div>Salários do elenco (automático, 13x)</div><b>${mi(wages())}</b></div><h2>Lançamentos (estimativas)</h2>`+C.fin.map(f=>`<div class="row" onclick="fin('${f.id}')"><div>${esc(f.n)}</div><b style="color:var(--${f.v>0?"ok":"red"})">${mi(f.v)}</b></div>`).join("")+`<div class="bar"><button class="p" onclick="fin()">Novo lançamento</button><button onclick="club()">Editar caixa e técnico</button></div>`}
 if(tab=="Carreira"){h=`<small>Tudo é salvo automaticamente neste aparelho.</small>`+DB.list.map(c=>`<div class="row"><div>${esc(c.name)}<br><small>Temporada ${c.year}</small></div><button class="${c.id==C.id?"p":""}" onclick="DB.cur='${c.id}';save()">${c.id==C.id?"Jogando":"Abrir"}</button><button onclick="del('${c.id}')">Excluir</button></div>`).join("")+`<div class="bar"><button class="p" onclick="create()">Nova carreira</button><button onclick="season()">Encerrar temporada</button></div><div class="bar"><button onclick="exp()">Exportar save</button></div><label>Importar save<input type="file" accept=".json,application/json" onchange="imp(this.files[0])"></label>`}
@@ -146,9 +157,9 @@ s.innerHTML=`<h1>${esc(title)}</h1>`+fields.map(([k,l,v,o])=>`<label>${l}${o?`<s
 [["Salvar",()=>{const o={};fields.forEach(([k,,v])=>{const e=$("f_"+k);if(k!="img")o[k]=typeof v=="number"?+e.value||0:e.value.trim()});ok(o)}],...extra,["Voltar",close]].forEach(([t,f],i)=>{const b=document.createElement("button");b.textContent=t;if(!i)b.className="p";b.onclick=f;$("b").append(b)})}
 const done=()=>{close();save()};
 function edit(id,club=ME){const old=C.players.find(p=>p.id==id),p=old||P("","ATA",22,5,100,C.year+2,club);let img=p.img;
-const mine=p.club==ME,extra=[];if(old){if(mine)extra.push(["Vender",()=>out(p,"Venda")],["Emprestar",()=>out(p,"Empréstimo")]);else if(!p.own)extra.push(["Comprar",()=>offer(p)]);extra.push(["Excluir",()=>{if(!$("sh").dataset.x){$("sh").dataset.x=1;event.target.textContent="Confirmar exclusão";return}C.players=C.players.filter(x=>x!=p);done()}])}
+const mine=p.club==ME,extra=[];if(old){if(mine)extra.push(["Vender",()=>out(p,"Venda")],["Emprestar",()=>out(p,"Empréstimo")]);else if(!p.own)extra.push(["Comprar",()=>offer(p)]);if(!p.own&&p.club!="Livre")extra.push(["Trocar",()=>mine?trade(undefined,p.id):trade(p.club,undefined,p.id)]);extra.push(["Excluir",()=>{if(!$("sh").dataset.x){$("sh").dataset.x=1;event.target.textContent="Confirmar exclusão";return}C.players=C.players.filter(x=>x!=p);done()}])}
 delete $("sh").dataset.x;
-sheet(old?p.n:"Novo jogador",[["n","Nome",p.n],["num","Número",p.num],["pos","Posição",p.pos,POS],["idade","Idade",p.idade],["val","Valor de mercado (R$ mi)",p.val],["sal","Salário (R$ mil/mês)",p.sal],["luvas","Luvas (R$ mi)",p.luvas],["fim","Fim do contrato (ano)",p.fim],["img","Foto",""]],o=>{if(!o.n)return alert("Digite o nome");Object.assign(p,o,{img,est:0});if(!old)C.players.push(p);done()},extra);
+sheet(old?p.n:"Novo jogador",[["n","Nome",p.n],["num","Número",p.num],["pos","Posição",p.pos,POS],["idade","Idade",p.idade],["val","Valor de mercado (R$ mi)",p.val],["sal","Salário (R$ mil/mês)",p.sal],["luvas","Luvas (R$ mi)",p.luvas],["fim","Fim do contrato (ano)",p.fim],...(mine?[["orig","Veio de (clube de origem)",p.orig||""]]:[]),["img","Foto",""]],o=>{if(!o.n)return alert("Digite o nome");Object.assign(p,o,{img,est:0});if(!old)C.players.push(p);done()},extra);
 $("f_img").onchange=e=>{const i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=c.height=96;const m=Math.min(i.width,i.height);c.getContext("2d").drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);img=c.toDataURL("image/jpeg",.8)};i.src=URL.createObjectURL(e.target.files[0])}}
 const log=(k,n,d,v)=>C.log.unshift({k,n,d,v,y:C.year});
 function offer(p){sheet("Proposta por "+p.n,[["tipo","Tipo","Compra",["Compra","Empréstimo"]],["v","Valor ao clube (R$ mi)",p.club=="Livre"?0:Math.ceil(p.val*11.5)/10],["sal","Salário (R$ mil/mês)",Math.round(p.sal*1.1)],["luvas","Luvas (R$ mi)",0],["anos","Tempo de contrato (anos)",3]],o=>{
@@ -157,17 +168,51 @@ if(o.v+o.luvas>C.caixa)return alert("Caixa insuficiente");if(o.anos<1&&!loan)ret
 if(o.v<min||o.sal<ms)return alert(`Recusada. Pedem ${mi(min)} e salário de R$ ${ms} mil.`);
 C.caixa-=o.v+o.luvas;log(o.tipo,p.n,"Veio de "+p.club,o.v);
 if(loan)Object.assign(p,{own:p.club,back:p.fim,fim:C.year});else p.fim=C.year+o.anos-1;
-Object.assign(p,{club:ME,sal:o.sal,luvas:o.luvas});tab="Elenco";done();alert(p.n+" agora está no seu elenco!")})}
+Object.assign(p,{orig:p.club,club:ME,sal:o.sal,luvas:o.luvas});tab="Elenco";done();alert(p.n+" agora está no seu elenco!")})}
+/* ===== TROCA DE JOGADORES ===== */
+function trade(club,giveId,getId){
+const clubs=[...new Set([...Object.keys(C.clubs),...C.players.map(p=>p.club),"Exterior"])].filter(c=>c!=ME&&c!="Livre").sort();
+club??=clubs.find(c=>C.players.some(p=>p.club==c&&!p.own))||"Flamengo";
+const free=c=>C.players.filter(p=>p.club==c&&!p.own),mine=free(ME),theirs=free(club),s=$("sh");
+const ck=(p,cls,on)=>`<label class="ck"><input type="checkbox" class="${cls}" value="${p.id}" ${on?"checked":""}><span>${esc(p.n)}<br><small class="note">${p.pos}, ${p.idade} anos, ${mi(p.val)}</small></span></label>`;
+s.style.display="block";s.scrollTop=0;
+s.innerHTML=`<h1>⇄ Troca de jogadores</h1><label>Trocar com o clube<select id="t_club">${clubs.map(c=>`<option ${c==club?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+<h2>Recebo (do ${esc(club)})</h2>${theirs.map(p=>ck(p,"get",p.id==getId)).join("")||'<div class="note">Nenhum jogador cadastrado neste clube. Preencha abaixo.</div>'}
+<label>Outro jogador do ${esc(club)} (opcional)<input id="t_n" placeholder="Nome"></label><div class="grid3"><label>Posição<select id="t_pos">${POS.map(x=>`<option>${x}</option>`).join("")}</select></label><label>Idade<input id="t_id" type="number" value="24"></label><label>Valor (R$ mi)<input id="t_val" type="number" step="any" value="10"></label></div>
+<h2>Envio (do ${ME})</h2>${mine.map(p=>ck(p,"give",p.id==giveId)).join("")}
+<label>Dinheiro que eu pago junto, em R$ mi (use número negativo para receber)<input id="t_cash" type="number" step="any" value="0"></label><label>Contrato de quem chega (anos)<input id="t_years" type="number" value="3"></label>
+<div class="card pad" id="t_sum"></div><div class="bar"><button class="p" id="t_ok">Propor troca</button><button id="t_no">Voltar</button></div>`;
+const calc=()=>{const pick=cls=>[...s.querySelectorAll("."+cls+":checked")].map(e=>C.players.find(p=>p.id==e.value));
+const get=pick("get"),give=pick("give"),n=$("t_n").value.trim(),cash=+$("t_cash").value||0;
+if(n)get.push(P(n,$("t_pos").value,+$("t_id").value||24,+$("t_val").value||0,100,C.year,club));
+const sum=l=>l.reduce((a,p)=>a+p.val,0);
+return{get,give,cash,offer:+(sum(give)+cash).toFixed(1),ask:+(sum(get)*1.1).toFixed(1)}};
+const show=()=>{const t=calc();$("t_sum").innerHTML=`Sua oferta: <b>${mi(t.offer)}</b><br>O ${esc(club)} pede: <b>${mi(t.ask)}</b><br><span style="color:var(--${t.offer>=t.ask?"ok":"red"})">${t.offer>=t.ask?"Vão aceitar":"Vão recusar"}</span>`};
+s.oninput=e=>{if(e.target.id!="t_club")show()};
+$("t_club").onchange=e=>trade(e.target.value,giveId);
+$("t_no").onclick=close;
+$("t_ok").onclick=()=>{const t=calc(),years=Math.floor(+$("t_years").value);
+if(!t.get.length||!t.give.length)return alert("Escolha pelo menos um jogador de cada lado");
+if(years<1)return alert("Contrato de pelo menos 1 ano");
+if(t.cash>C.caixa)return alert("Caixa insuficiente");
+if(t.offer<t.ask)return alert(`Recusada. Faltam ${mi(t.ask-t.offer)}.`);
+const inN=t.get.map(p=>p.n).join(", "),outN=t.give.map(p=>p.n).join(", ");
+C.caixa=+(C.caixa-t.cash).toFixed(1);
+t.give.forEach(p=>{Object.assign(p,{club,fim:C.year+2});delete p.orig});
+t.get.forEach((p,i)=>{if(!C.players.includes(p))C.players.push(p);Object.assign(p,{club:ME,orig:club,sal:Math.round(p.sal*1.1),luvas:0,fim:C.year+years-1});log("Troca",p.n,"Veio de "+club,i?0:Math.abs(t.cash))});
+log("Troca",outN+" por "+inN,"Com o "+club+(t.cash?(t.cash>0?", pagando dinheiro":", recebendo dinheiro"):""),Math.abs(t.cash));
+tab="Mercado";done();alert("Troca fechada!")};
+show()}
 function out(p,k){const loan=k=="Empréstimo";sheet(k+": "+p.n,[["to","Destino","Flamengo",[...Object.keys(C.clubs).filter(c=>c!=ME),"Exterior"]],["v",loan?"Taxa de empréstimo (R$ mi)":"Preço pedido (R$ mi)",loan?0:p.val]],o=>{
 const max=+(p.val*(loan?.15:1.25)).toFixed(1);if(o.v>max)return alert("Recusaram. Pagam no máximo "+mi(max));
-C.caixa+=o.v;log(k,p.n,"Foi para "+o.to,o.v);if(loan)Object.assign(p,{own:p.own||ME,back:p.fim,fim:p.fim});else delete p.own;p.club=o.to;done()})}
+C.caixa+=o.v;log(k,p.n,"Foi para "+o.to,o.v);if(loan)Object.assign(p,{own:p.own||ME,back:p.fim,fim:p.fim});else{delete p.own;delete p.orig}p.club=o.to;done()})}
 function paste(){sheet("Colar elenco",[["club","Clube","Flamengo",Object.keys(C.clubs).filter(c=>c!=ME)],["txt","Um por linha: nome;posição;idade;valor;salário","" ]],o=>{o.txt.split("\n").forEach(r=>{const[n,pos,i,v,s]=r.split(";").map(x=>x.trim());if(n)C.players.push(P(n,POS.includes(pos)?pos:"MEI",+i||24,+v||5,+s||100,C.year+1,o.club))});done()})}
 function fin(id){const f=C.fin.find(x=>x.id==id);sheet("Lançamento",[["n","Nome",f?.n||""],["t","Tipo",f&&f.v<0?"Gasto":"Ganho",["Ganho","Gasto"]],["v","Valor por ano (R$ mi)",Math.abs(f?.v||0)]],o=>{const v={n:o.n||"Sem nome",v:o.t=="Gasto"?-Math.abs(o.v):Math.abs(o.v)};f?Object.assign(f,v):C.fin.push({id:uid(),...v});done()},f?[["Excluir",()=>{C.fin=C.fin.filter(x=>x!=f);done()}]]:[])}
 function club(){sheet("Clube",[["tec","Técnico",C.tec],["caixa","Caixa (R$ mi)",C.caixa]],o=>{Object.assign(C,o);done()})}
 function create(){sheet("Nova carreira",[["name","Nome da carreira","Carreira "+(DB.list.length+1)]],o=>{const c=newCareer(o.name||"Carreira");DB.list.push(c);DB.cur=c.id;tab="Elenco";done()})}
 function del(id){if(DB.list.length<2)return alert("Crie outra carreira antes de excluir esta.");if(confirm("Excluir esta carreira?")){DB.list=DB.list.filter(c=>c.id!=id);if(DB.cur==id)DB.cur=DB.list[0].id;save()}}
 function season(){if(!confirm("Encerrar "+C.year+"? Lucro vai para o caixa, todos envelhecem, empréstimos voltam e contratos vencidos ficam livres."))return;
-C.caixa=+(C.caixa+C.fin.reduce((s,f)=>s+f.v,0)-wages()).toFixed(1);C.players.forEach(p=>{p.idade++;if(p.own){if(p.club==ME){p.club=p.own;p.fim=p.back||C.year+1}else p.club=p.own;delete p.own;delete p.back}if(p.fim<=C.year){p.club="Livre"}});C.year++;save()}
+C.caixa=+(C.caixa+C.fin.reduce((s,f)=>s+f.v,0)-wages()).toFixed(1);C.players.forEach(p=>{p.idade++;if(p.own){if(p.club==ME){p.club=p.own;p.fim=p.back||C.year+1;delete p.orig}else p.club=p.own;delete p.own;delete p.back}if(p.fim<=C.year){p.club="Livre";delete p.orig}});C.year++;save()}
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:"application/json"}));a.download="save-carreira-spfc.json";a.click()}
 async function imp(f){try{const d=JSON.parse(await f.text());if(!d.list?.[0]?.players)throw 0;d.list.forEach(c=>{if(DB.list.some(x=>x.id==c.id))c.id=uid();DB.list.push(c)});DB.cur=d.list[0].id;save();alert("Save importado")}catch(e){alert("Arquivo de save inválido")}}
 save();
